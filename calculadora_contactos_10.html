@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de Contactos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f0; padding: 20px; color: #1a1a1a; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; max-width: 480px; margin: 0 auto; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  h1 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .sub { font-size: 13px; color: #666; margin-bottom: 18px; }
+  label { font-size: 12px; color: #666; display: block; margin-bottom: 4px; }
+  select, input[type=date] {
+    width: 100%; padding: 9px 11px; font-size: 14px;
+    border: 1px solid #ddd; border-radius: 8px; background: #fafafa;
+    color: #1a1a1a; outline: none; margin-bottom: 12px;
+  }
+  .btn {
+    width: 100%; padding: 11px; font-size: 14px; font-weight: 600;
+    background: #1D9E75; color: #fff; border: none; border-radius: 10px;
+    cursor: pointer; margin-bottom: 20px;
+  }
+  .btn:hover { background: #0F6E56; }
+  .result { display: none; }
+  .result.show { display: block; }
+  .timeline { display: flex; flex-direction: column; }
+  .titem { display: flex; gap: 12px; align-items: flex-start; position: relative; }
+  .titem:not(:last-child)::before {
+    content: ''; position: absolute; left: 15px; top: 32px;
+    width: 2px; height: calc(100% - 4px); background: #e5e5e0;
+  }
+  .dot {
+    min-width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; z-index: 1; margin-top: 2px;
+  }
+  .dot-call  { background: #9FE1CB; color: #04342C; }
+  .dot-skip  { background: #f0efea; color: #aaa; border: 1px dashed #ccc; }
+  .dot-insp  { background: #FAC775; color: #412402; }
+  .tinfo { padding: 4px 0 16px; flex: 1; }
+  .tdate { font-size: 14px; font-weight: 600; color: #1a1a1a; }
+  .taction { font-size: 12px; color: #555; margin-top: 3px; line-height: 1.5; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .tag-green { background: #9FE1CB; color: #04342C; }
+  .tag-amber { background: #FAC775; color: #412402; }
+  .tag-blue  { background: #B5D4F4; color: #042C53; }
+  .note-box { background: #f5f5f0; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #555; line-height: 1.6; margin-top: 4px; }
+  hr { border: none; border-top: 1px solid #eee; margin: 8px 0 12px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Calculadora de contactos</h1>
+  <p class="sub">Selecciona la fecha de inspección y el seguro para saber cuándo llamar.</p>
+
+  <label>Fecha de inspección</label>
+  <input type="date" id="insp-date">
+
+  <label>Tipo de seguro</label>
+  <select id="ins-type">
+    <option value="swyfft">Swyfft 4 Point</option>
+    <option value="swyfft_ext">Swyfft Exterior</option>
+    <option value="amwins_ext">Amwins Exterior</option>
+    <option value="amwins">Amwins 4 Point</option>
+    <option value="annex_ext">Annex Risk Exterior</option>
+    <option value="annex">Annex Risk 4 Point</option>
+    <option value="crestwell">Crestwell (comercial)</option>
+    <option value="security_first">Security First 4 Point</option>
+  </select>
+
+  <button class="btn" onclick="calculate()">Calcular fechas de contacto</button>
+
+  <div class="result" id="result">
+    <div class="timeline" id="timeline"></div>
+    <hr>
+    <div class="note-box" id="protocol-note"></div>
+  </div>
+</div>
+
+<script>
+const days = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const months = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+
+function fmt(d) {
+  return days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()];
+}
+function addDays(d, n) {
+  const r = new Date(d); r.setDate(r.getDate() + n); return r;
+}
+
+function calculate() {
+  const val = document.getElementById('insp-date').value;
+  if (!val) { alert('Selecciona una fecha'); return; }
+  const type = document.getElementById('ins-type').value;
+  const inspDate = new Date(val + 'T12:00:00');
+
+  let items = [];
+
+  const isExterior = ['swyfft_ext', 'amwins_ext', 'annex_ext'].includes(type);
+  const needsAgentCall = ['amwins', 'annex', 'security_first'].includes(type);
+
+  if (isExterior) {
+    const c1 = addDays(inspDate, -2);
+    const sep1 = addDays(c1, 1);
+    const realInsp = sep1 >= inspDate ? addDays(sep1, 1) : inspDate;
+    items = [
+      {
+        dot: 'dot-call',
+        date: fmt(c1) + ' <span class="tag tag-green">Único intento</span>',
+        action: '📞 Llamada + texto + email (si disponible)<br>Dejar voicemail si no contesta'
+      },
+      { dot: 'dot-skip', date: fmt(sep1), action: 'Día de separación completo' },
+      {
+        dot: 'dot-insp',
+        date: fmt(realInsp) + ' <span class="tag tag-amber">Inspección</span>',
+        action: '🚪 Si no hubo respuesta: toca la puerta cortésmente y procede con la inspección exterior'
+      }
+    ];
+  } else {
+    const c3 = addDays(inspDate, -2);
+    const sep3 = addDays(c3, 1);
+    const c2 = addDays(c3, -2);
+    const sep2 = addDays(c2, 1);
+    const c1 = addDays(c2, -2);
+    const sep1 = addDays(c1, 1);
+
+    const agentLine = needsAgentCall
+      ? '<br>📞 <strong>Llamada al agente</strong> <span class="tag tag-blue">requerida</span>'
+      : '';
+    const inspAction = type === 'crestwell'
+      ? '⚠️ Property Manager debe estar presente durante toda la inspección'
+      : '✅ Inspección programada';
+
+    items = [
+      {
+        dot: 'dot-call',
+        date: fmt(c1) + ' <span class="tag tag-green">Intento 1</span>',
+        action: '📞 Llamada + texto + email (si disponible)'
+      },
+      { dot: 'dot-skip', date: fmt(sep1), action: 'Día de separación — no contactar' },
+      {
+        dot: 'dot-call',
+        date: fmt(c2) + ' <span class="tag tag-green">Intento 2</span>',
+        action: '📞 Llamada + texto'
+      },
+      { dot: 'dot-skip', date: fmt(sep2), action: 'Día de separación — no contactar' },
+      {
+        dot: 'dot-call',
+        date: fmt(c3) + ' <span class="tag tag-green">Intento 3</span>',
+        action: '📞 Llamada + texto' + agentLine
+      },
+      { dot: 'dot-skip', date: fmt(sep3), action: 'Día de separación — no contactar' },
+      {
+        dot: 'dot-insp',
+        date: fmt(inspDate) + ' <span class="tag tag-amber">Inspección</span>',
+        action: inspAction
+      }
+    ];
+  }
+
+  document.getElementById('timeline').innerHTML = items.map(it => `
+    <div class="titem">
+      <div class="dot ${it.dot}">${it.dot==='dot-skip'?'–':it.dot==='dot-insp'?'✓':'☎'}</div>
+      <div class="tinfo">
+        <div class="tdate">${it.date}</div>
+        <div class="taction">${it.action}</div>
+      </div>
+    </div>
+  `).join('');
+
+  const notes = {
+    swyfft_ext: '📋 <strong>Swyfft Exterior:</strong> Solo 1 intento requerido, al menos 1 día calendario antes. Si el asegurado da permiso antes, puedes ir de inmediato. Si no hay respuesta: toca la puerta al llegar y procede con la inspección exterior de todas formas.',
+    swyfft:     '📋 <strong>Swyfft 4 Point:</strong> No contactes al agente salvo instrucción específica. Si los 3 intentos fallan → misión se convierte automáticamente a 4Point-Self (solo exterior).',
+    amwins_ext: '📋 <strong>Amwins Exterior:</strong> Solo 1 intento requerido, al menos 1 día calendario antes. Si no hay respuesta: toca la puerta al llegar y procede con la inspección exterior.',
+    amwins:     '📋 <strong>Amwins 4 Point:</strong> Además de los 3 intentos al asegurado, debes hacer 1 llamada al agente. Si no hay respuesta → marcar como "Insured Unreachable".',
+    annex_ext:  '📋 <strong>Annex Risk Exterior:</strong> Solo 1 intento requerido, al menos 1 día calendario antes. Si no hay respuesta: toca la puerta al llegar y procede con la inspección exterior.',
+    annex:      '📋 <strong>Annex Risk 4 Point:</strong> Además de los 3 intentos al asegurado, debes hacer 1 llamada al agente. Si no hay respuesta → marcar como "Insured Unreachable".',
+    crestwell:      '📋 <strong>Crestwell comercial:</strong> El Property Manager debe estar presente toda la inspección. No se permiten DIY ni visitas sin cita. Si te niegan la entrada: check-in en Bees360 + foto + documentar en feedback.',
+    security_first: '📋 <strong>Security First 4 Point:</strong> Además de los 3 intentos al asegurado, debes hacer 1 llamada al agente. Si no hay respuesta → marcar como "Insured Unreachable".'
+  };
+  document.getElementById('protocol-note').innerHTML = notes[type];
+  document.getElementById('result').classList.add('show');
+}
+
+// No default date — user selects manually each time
+</script>
+</body>
+</html>
